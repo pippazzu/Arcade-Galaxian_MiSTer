@@ -398,12 +398,19 @@ arcade_video #(257,9) arcade_video
 );
 
 
-wire [7:0] audio_a, audio_b,audio_c;
-wire [10:0] audio = pause_cpu ? 11'b0 : {1'b0, audio_b, 2'b0} + {3'b0, audio_a} + {2'b00, audio_c, 1'b0};
+wire [7:0]  speech_dac;   // King & Balloon speech, unsigned
+wire [15:0] audio_snd;    // sound board circuit model (rtl/sound), signed
 
-assign AUDIO_L = {audio, 5'd0};
-assign AUDIO_R = {audio, 5'd0};
-assign AUDIO_S = 0;
+wire signed [16:0] speech    = mod_kingbal ? ($signed({1'b0, speech_dac, 6'd0}) - 17'sd8192) : 17'sd0;
+wire signed [17:0] audio_mix = $signed(audio_snd) + speech;
+wire        [15:0] audio     = pause_cpu                 ? 16'd0   :
+                               (audio_mix > 18'sd32767)  ? 16'h7fff :
+                               (audio_mix < -18'sd32768) ? 16'h8000 :
+                                                           audio_mix[15:0];
+
+assign AUDIO_L = audio;
+assign AUDIO_R = audio;
+assign AUDIO_S = 1;
 
 // dips for mra
 wire [7:0] sw0_galaxian = sw[0] & { m_test, 1'b1 , 1'b1, m_fire, m_right, m_left, mod_pisces & m_coin, ~mod_pisces & m_coin};
@@ -488,9 +495,8 @@ galaxian galaxian
 	
 	.Flip_Vertical(status[6]),
 
-	.W_SDAT_A(audio_a),
-	.W_SDAT_B(audio_b),
-	.W_SDAT_C(audio_c)
+	.W_SDAT_C(speech_dac),
+	.W_SND(audio_snd)
 );
 
 // HISCORE SYSTEM

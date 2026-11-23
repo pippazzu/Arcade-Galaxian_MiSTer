@@ -1,0 +1,11 @@
+# simulation outputs (regenerate with the commands in docs/discrete-sound.md)
+*.vvp
+out*.txt
+log*.txt
+*.f32
+mame_*.wav
+gal_*
+mc_*
+table_*.md
+__pycache__/
+wav/

@@ -63,14 +63,42 @@ entity galaxian is
 		VBLANK     : out std_logic;
 		W_H_SYNC   : out std_logic;
 		W_V_SYNC   : out std_logic;
-		W_SDAT_A   : out std_logic_vector( 7 downto 0) := (others => '0');
-		W_SDAT_B   : out std_logic_vector( 7 downto 0) := (others => '0');
 		W_SDAT_C   : out std_logic_vector( 7 downto 0) := (others => '0');
+		W_SND      : out std_logic_vector(15 downto 0) := (others => '0'); -- circuit model, signed
 		O_CMPBL    : out std_logic
 	);
 end;
 
 architecture RTL of galaxian is
+	component galaxian_sound is
+		generic (
+			CLK_HZ   : integer := 12000000;
+			CE_DIV   : integer := 16;
+			OUT_GAIN : integer := 16384
+		);
+		port (
+			clk         : in  std_logic;
+			rst         : in  std_logic;
+			noise_shift : in  std_logic;
+			v2          : in  std_logic;
+			fs          : in  std_logic_vector(2 downto 0);
+			hit         : in  std_logic;
+			fire        : in  std_logic;
+			vol1        : in  std_logic;
+			vol2        : in  std_logic;
+			lfo_dac     : in  std_logic_vector(3 downto 0);
+			pitch_q     : in  std_logic_vector(3 downto 0);
+			mooncrst    : in  std_logic;
+			snd_out     : out std_logic_vector(15 downto 0)
+		);
+	end component;
+
+	--    SOUND CIRCUIT MODEL
+	signal W_6T_Q             : std_logic_vector( 3 downto 0) := (others => '0'); -- PITCH counter 6T, QA-QD
+	signal W_SND_6M_PHASE     : std_logic := '0';                                 -- toggles: 6 MHz pixel rate
+	signal W_SND_NOISE_SHIFT  : std_logic := '0';                                 -- one pulse per noise LFSR shift
+	signal W_SND_MOONCRST     : std_logic := '0';                                 -- Moon Cresta board values
+	signal W_SND_GATE_SYNC    : std_logic_vector( 1 downto 0) := (others => '0'); -- 256H and not VSYNC, delayed
 	--    CPU ADDRESS BUS
 	signal W_A                : std_logic_vector(15 downto 0) := (others => '0');
 	signal W_A_R              : std_logic_vector(15 downto 0) := (others => '0');
@@ -161,10 +189,8 @@ architecture RTL of galaxian is
 	signal W_MS_G             : std_logic := '0';
 	signal W_MS_B             : std_logic := '0';
 
-	signal new_sw             : std_logic_vector( 2 downto 0) := (others => '0');
 	signal in_game            : std_logic_vector( 1 downto 0) := (others => '0');
 	signal ROM_D              : std_logic_vector( 7 downto 0) := (others => '0');
-	signal rst_count          : std_logic_vector( 3 downto 0) := (others => '0');
 	signal W_COL              : std_logic_vector( 2 downto 0) := (others => '0');
 	signal W_STARS_B          : std_logic_vector( 1 downto 0) := (others => '0');
 	signal W_STARS_G          : std_logic_vector( 1 downto 0) := (others => '0');
@@ -173,12 +199,6 @@ architecture RTL of galaxian is
 	signal W_VIDEO_B          : std_logic_vector( 2 downto 0) := (others => '0');
 	signal W_VIDEO_G          : std_logic_vector( 2 downto 0) := (others => '0');
 	signal W_VIDEO_R          : std_logic_vector( 2 downto 0) := (others => '0');
-	signal W_WAV_A0           : std_logic_vector(18 downto 0) := (others => '0');
-	signal W_WAV_A1           : std_logic_vector(18 downto 0) := (others => '0');
-	signal W_WAV_A2           : std_logic_vector(18 downto 0) := (others => '0');
-	signal W_WAV_D0           : std_logic_vector( 7 downto 0) := (others => '0');
-	signal W_WAV_D1           : std_logic_vector( 7 downto 0) := (others => '0');
-	signal W_WAV_D2           : std_logic_vector( 7 downto 0) := (others => '0');
 	signal W_DAC              : std_logic_vector( 3 downto 0) := (others => '0');
 
 	signal rom_cs             : std_logic;
@@ -400,19 +420,45 @@ begin
 		I_PITCH       => W_PITCH,
 		I_VOL1        => W_VOL1,
 		I_VOL2        => W_VOL2,
-		O_SDAT        => W_SDAT_A,
-		O_DO          => open
+		O_SDAT        => open,
+		O_DO          => W_6T_Q
 	);
 
-	vmc_sound_b : entity work.MC_SOUND_B
-	port map(
-		I_CLK1        => W_CLK_6M,
-		I_RSTn        => rst_count(3),
-		I_SW          => new_sw,
-		I_DAC         => W_DAC,
-		I_FS          => W_FS,
-		O_SDAT        => W_SDAT_B,
-		I_KINGBAL     => mod_kingbal
+	-- Circuit model of the sound board (rtl/sound). The noise LFSR is shifted
+	-- at the 6 MHz pixel rate while 256H and VSYNC allow it, like the star
+	-- generator it shares on the real board (but it is not cleared by STARS ON).
+	-- Moon Cresta, Moon Quasar and King & Balloon use the Moon Cresta board values.
+	process (W_CLK_12M)
+	begin
+		if rising_edge(W_CLK_12M) then
+			W_SND_6M_PHASE    <= not W_SND_6M_PHASE;
+			W_SND_GATE_SYNC   <= W_SND_GATE_SYNC(0) & (W_256HnX and not W_V_SYNC_int);
+			W_SND_NOISE_SHIFT <= W_SND_6M_PHASE and W_SND_GATE_SYNC(1);
+		end if;
+	end process;
+
+	W_SND_MOONCRST <= mod_mooncr or mod_kingbal or mod_moonqsr;
+
+	snd_model : galaxian_sound
+	generic map (
+		CLK_HZ   => 12000000,
+		CE_DIV   => 16,
+		OUT_GAIN => 16384
+	)
+	port map (
+		clk         => W_CLK_12M,
+		rst         => I_RESET,
+		noise_shift => W_SND_NOISE_SHIFT,
+		v2          => W_V_CNT(1),
+		fs          => W_FS,
+		hit         => W_HIT,
+		fire        => W_FIRE,
+		vol1        => W_VOL1,
+		vol2        => W_VOL2,
+		lfo_dac     => W_DAC,
+		pitch_q     => W_6T_Q,
+		mooncrst    => W_SND_MOONCRST,
+		snd_out     => W_SND
 	);
 
 --------- ROM           -------------------------------------------------------
@@ -527,20 +573,6 @@ begin
 	W_RESETn  <= not I_RESET;
 	W_BDO     <= W_SW_DO  or W_VID_DO or W_CPU_RAM_DO or W_CPU_ROM_DOB ;
 	W_CPU_WR  <= not W_CPU_WRn;
-
-	new_sw <= (W_FS(2) or W_FS(1) or W_FS(0)) & W_HIT & W_FIRE;
-
-	process(W_CLK_6M, I_RESET)
-	begin
-		if (I_RESET = '1') then
-			rst_count <= (others => '0');
-		elsif rising_edge( W_CLK_6M) then
-			if ( W_CPU_CLK_EN = '1' and rst_count /= x"f") then
-				rst_count <= rst_count + 1;
-			end if;
-		end if;
-	end process;
-
 
 -----  Parts 9L ---------
 	process(W_CLK_12M, I_RESET)

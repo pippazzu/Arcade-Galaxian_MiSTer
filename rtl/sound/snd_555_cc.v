@@ -11,7 +11,7 @@
 // with no rBias, rGnd or rDischarge (Galaxian 9R LFO).
 // ---------------------------------------------------------------------------
 module snd_555_cc #(
-	parameter integer FS   = 750000,      // model updates per second
+	parameter integer FS   = 768000,      // model updates per second
 	parameter integer R    = 100000,      // emitter resistor, ohms
 	parameter integer C_PF = 1000000,     // timing capacitor, pF
 	parameter integer VCC  = 327680,      // 5 V

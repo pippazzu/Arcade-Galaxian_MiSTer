@@ -29,7 +29,7 @@
 // -R3/R1 * C2/(C1+C2).
 // ---------------------------------------------------------------------------
 module snd_mfb_bandpass #(
-	parameter integer FS    = 750000,      // model updates per second
+	parameter integer FS    = 768000,      // model updates per second
 	parameter integer R1    = 150000,
 	parameter integer R2    = 22000,
 	parameter integer R3    = 470000,

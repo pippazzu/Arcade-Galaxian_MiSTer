@@ -21,7 +21,7 @@
 // chip does.
 // ---------------------------------------------------------------------------
 module snd_555_astable #(
-	parameter integer FS   = 750000,       // model updates per second
+	parameter integer FS   = 768000,       // model updates per second
 	parameter integer R1   = 10000,
 	parameter integer R2   = 22000,
 	parameter integer C_PF = 10000,

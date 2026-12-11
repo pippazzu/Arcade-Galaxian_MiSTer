@@ -30,11 +30,11 @@ source, 555 VCOs, fire and explosion circuits).
 
 ## How it is modelled
 
-* All analog state is updated at 750 kHz (12 MHz / 16) in signed fixed point, 1 V = 65536,
+* All analog state is updated at 768 kHz (12.288 MHz / 16) in signed fixed point, 1 V = 65536,
   with 24 extra fraction bits in each integrator. Each RC section is
   `v += (target − v) · dt/RC`, which at this rate is within 0.6 % of the exact exponential
   for the fastest time constant used (R45·C27 = 220 µs).
-* **Noise**: the LFSR shifts at the 6 MHz pixel rate while 256H and VSYNC allow it, like the
+* **Noise**: the LFSR shifts at the 6.144 MHz pixel rate while 256H and VSYNC allow it, like the
   star generator it shares on the real board, and is latched on the rising edge of 2V
   (3.96 kHz). Unlike the board, it is not cleared by STARS ON. King & Balloon keeps its stars
   forced off, and the noise would stop there otherwise.
@@ -75,7 +75,7 @@ Three conventions run through every file. `snd_kcoef.vh` explains them in more d
 * **Voltages are integers, 1 V = 65536.** A signal named `v_...` is a voltage in this
   format. Fractions (gains, divider ratios) use the same scale, 65536 = 1.0, and
   `snd_scale(v, f)` multiplies a voltage by one.
-* **Each capacitor is one integrator**, updated once per model step (`ce`, 750 kHz):
+* **Each capacitor is one integrator**, updated once per model step (`ce`, 768 kHz):
   `v += (target − v) · dt/RC`. `snd_kmul` does that multiply. The integrators keep 24 extra
   fraction bits (`E`) so that slow RC sections still move.
 * **Constants are computed when the design is compiled**, from the component values, by the
@@ -99,7 +99,7 @@ node equations it solves.
 | Mixer | two Millman stages, R34 counted twice, C26 high-pass through R43‖R91 | three-node network solved exactly | MAME's FIRE high-pass sits at 8.8 kHz, which is why FIRE is quieter in MAME |
 | R40 | 2.2k × 0.6 ("volume adjust") | 2.2k | schematic value; see the HIT level below |
 | 555 RESET | cap jumps to 0 | cap bleeds to 0 through R2 | circuit |
-| PITCH clock | 1.536 MHz | 1.5 MHz (unchanged core clocking, 2.4 % flat) | the whole core runs at 6.000 instead of 6.144 MHz |
+| PITCH clock | 1.536 MHz | 1.536 MHz | the core runs at the board clock, 18.432 MHz / 3 = 6.144 MHz |
 
 ## Where this differs from the schematic
 
@@ -111,9 +111,6 @@ Roughly from most to least audible.
   generator, and STARS ON clears them, so the noise freezes while the stars are off. The model
   has its own copy of the LFSR that is never cleared, because King & Balloon (stars forced off
   in this core) would otherwise lose its FIRE/HIT noise.
-* **Clock 2.4 % low.** The core runs at 6.000 MHz instead of 18.432 MHz / 3 = 6.144 MHz, so the
-  PITCH counter (1.5 vs 1.536 MHz) and the noise shift clock are 2.4 % slow. This predates the
-  sound model.
 * **Output stage.** R91 (volume pot) is modelled at full volume, and C46 into a 100k input (R92).
   The LM377 power amp (R93–R95, C47–C51) is reduced to a fixed gain. Two 10 kHz poles that are
   not on the board act as an anti-alias filter for the 48 kHz audio path, and the output is
@@ -130,7 +127,7 @@ Roughly from most to least audible.
   C29 (FIRE CV) and C28 (FIRE envelope) are solved as separate RC sections, so their slight
   interaction is lost. The FS bus (C20) uses the AUDIO node voltage from the previous step
   (1.3 µs earlier).
-* 555 switching is quantised to 750 kHz steps, so each period can be up to 1.3 µs off: under 0.1 %
+* 555 switching is quantised to 768 kHz steps, so each period can be up to 1.3 µs off: under 0.1 %
   for the background VCOs and under 0.7 % for the FIRE 555.
 * The LFO current source (Q1/Q2) is ideal: constant current until it saturates at Vin + 0.7 V,
   then an instant discharge.
@@ -156,7 +153,7 @@ There is no MAME build or Galaxian ROM set on the build machine, so the referenc
 `sim/sound/mame_ref.py`: a line-by-line Python port of the MAME discrete nodes that
 `galaxian_discrete` / `mooncrst_discrete` use (`dsd_555_astbl`, `dsd_555_cc`, `dst_rcdisc5`,
 `dst_op_amp_filt` band-pass 1M, `dst_mixer`, `dss_lfsr_noise`, `dss_note`), run at MAME's
-48 kHz. The RTL side is the actual Verilog, simulated with Icarus Verilog at 6 MHz
+48 kHz. The RTL side is the actual Verilog, simulated with Icarus Verilog at 6.144 MHz
 (`sim/sound/tb_galaxian_sound.v`), so the noise LFSR runs at its real rate. Both read
 the same event script (`sim/sound/script.txt`):
 
@@ -250,8 +247,8 @@ The WAV renders (MAME port at 48 kHz, RTL at 46.875 kHz) are not in the reposito
   hold is the 7.92 kHz noise clock; here it is the 555 itself (about 3–3.9 kHz), because the
   555's internal divider keeps CV above ~1.2 V. FIRE is about 8 dB louder than in MAME, which
   routes C26 through R43‖R91 (an 8.8 kHz high-pass) instead of into the mixing node.
-* **The PITCH frequencies are 2.4 % low**: the core's 1.5 MHz counter clock against the board's
-  1.536 MHz. This is unchanged from the existing core.
+* **The PITCH frequencies match**: the core runs at the board clock (6.144 MHz), so the counter
+  clock is 1.536 MHz, as in MAME.
 * **Background level**: within 1–2 dB of MAME with Galaxian mixing.
 * **Moon Cresta board**: with the schematic's C20 (0.01 µF) the background's square waves
   reach the mix with much less filtering. It comes out about 3 dB louder than in MAME (which
@@ -271,7 +268,7 @@ mastering. Level ratios between voices are given with a few dB of uncertainty.
 
 | What | Board (CD) | RTL model | MAME port | Verdict |
 |---|---|---|---|---|
-| PITCH frequencies | every melody note = 96000 / n Hz (375, 500, 631, 750, 999, 561, 596, 842, 1263, 1333, 1496 Hz; n = 256…64) | 93750 / n (1.5 MHz clock) | 96000 / n | the board's PITCH clock is 1.536 MHz. **The core is 2.4 % flat** (core clocking, not the sound model) |
+| PITCH frequencies | every melody note = 96000 / n Hz (375, 500, 631, 750, 999, 561, 596, 842, 1263, 1333, 1496 Hz; n = 256…64) | 96000 / n (1.536 MHz clock) | 96000 / n | **matches**: the board's PITCH clock is 1.536 MHz, and so is the core's |
 | PITCH timbre (harmonics 1–12, dB re h1) | 0, −4, −10, **−40…−47**, −14, −14, −19, −9, −23, −20, −25, … | VOL1=0/VOL2=1: 0, −3, −10, **null**, −14, −13, −17, −7, −19, −17, −21, null | same weights | **matches** (R51 33k / R50 22k / R52 15k confirmed). The melody uses VOL2 only. The upper harmonics are 2–4 dB lower on the CD (EQ or amp roll-off) |
 | Background VCOs | 8R 234 → 138 Hz, 8T 495 → 272 Hz, falling each LFO cycle | 239 → 130 Hz, 488 → 250 Hz | same as RTL (CV clipped differently) | **matches** within the measurement |
 | LFO period during play | ~0.28 s | 0.177 s (DAC 0) … 1.25 s (DAC F) | same | consistent (an intermediate DAC value) |
@@ -286,7 +283,7 @@ settled from this recording: the explosion overlaps background harmonics, and th
 below the noise floor.
 
 **Conclusion:** frequencies, timbre and envelopes of all voices agree with the board. The
-open items are the 2.4 % clock (core-wide), and the FIRE and HIT levels, which are louder
+open item is the FIRE and HIT levels, which are louder
 than on the CD by about 5 and 9 dB. That could be mastering (limiting, low-frequency EQ)
 or a real difference in the circuit (band-pass gain, 4066 on-resistance, LM324 drive into
 R40/R43).
@@ -300,7 +297,7 @@ trusted.
 
 | What | Board | RTL model (Moon Cresta mode) | Verdict |
 |---|---|---|---|
-| PITCH frequencies | melody notes = 96000 / n Hz exactly (n = 256, 128, 108, 86, 64) | 93750 / n | board clock 1.536 MHz again: **the core is 2.4 % flat** |
+| PITCH frequencies | melody notes = 96000 / n Hz exactly (n = 256, 128, 108, 86, 64) | 96000 / n | **matches** (board clock 1.536 MHz) |
 | PITCH timbre | VOL1 = VOL2 = 1: 0, +6, −10, −20, −11, −1, −14, −3, −13, −3 dB (h1…h10) | 0, +7, −10, null, −14, −3, −17, −7, −19, −7 | matches the VOL11 mix. On the board, the 4th harmonic is not fully nulled and the upper harmonics are 3–5 dB stronger |
 | HIT decay after release | 11.4 dB/s | 2.2 µF: 10.6 dB/s (22 µF: 0.5 dB/s) | C21 is **2.2 µF**; the model uses that now |
 | HIT level re melody | −0.1 dB | −1.4 dB | **matches** |

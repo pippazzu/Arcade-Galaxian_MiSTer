@@ -17,7 +17,7 @@
 // Galaxian HIT (D1, R89, C21) and FIRE (D2, R90, C25) are built like this.
 // ---------------------------------------------------------------------------
 module snd_diode_rc #(
-	parameter integer FS     = 750000,     // model updates per second
+	parameter integer FS     = 768000,     // model updates per second
 	parameter integer R_CHG  = 1000,
 	parameter integer R_DIS  = 100000,
 	parameter integer C_PF   = 1000000,

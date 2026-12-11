@@ -10,7 +10,7 @@
 // Combinational: one DW x 18-bit multiplier and a fixed shift.
 // ---------------------------------------------------------------------------
 module snd_kmul #(
-	parameter integer FS     = 750000,      // model updates per second
+	parameter integer FS     = 768000,      // model updates per second
 	parameter [63:0]  TAU_PS = 64'd1000000, // time constant in ps (R ohms * C pF)
 	parameter integer DW     = 24,          // width of d
 	parameter integer E      = 24           // extra fractional bits of the result

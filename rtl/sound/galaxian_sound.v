@@ -40,7 +40,7 @@
 // instance per board) and mooncrst picks which one is heard.
 // ---------------------------------------------------------------------------
 module galaxian_sound #(
-	parameter integer CLK_HZ   = 12000000,
+	parameter integer CLK_HZ   = 12288000,
 	parameter integer CE_DIV   = 16,        // model rate = CLK_HZ / CE_DIV
 	parameter integer OUT_GAIN = 16384      // output counts per volt at the final node
 ) (

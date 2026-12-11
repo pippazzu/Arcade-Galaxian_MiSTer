@@ -1,10 +1,10 @@
 // Testbench for galaxian_sound: plays a fixed script of sound-latch writes
 // and writes the 16-bit output, one sample every 16 model steps
-// (750 kHz / 16 = 46875 Hz), to out.txt.
+// (768 kHz / 16 = 48000 Hz), to out.txt.
 //
-// The clock is the 6 MHz pixel clock (CE_DIV = 8 -> FS = 750 kHz), so the
+// The clock is the 6.144 MHz pixel clock (CE_DIV = 8 -> FS = 768 kHz), so the
 // noise LFSR shifts at its real rate. The PITCH counter (MC_SOUND_A) is
-// modelled here behaviourally: 8-bit preset counter at 1.5 MHz, reloaded
+// modelled here behaviourally: 8-bit preset counter at 1.536 MHz, reloaded
 // from the latch on 0xFF, clocking the 4-bit 6T counter on each reload.
 //
 // Script times are in ms; see script.txt (time_ms  signal  value).
@@ -12,7 +12,7 @@
 module tb;
 
 reg clk = 0;
-always #83.333 clk = ~clk;       // 6 MHz
+always #81.380 clk = ~clk;       // 6.144 MHz
 
 reg rst = 1;
 reg [2:0] fs = 0;
@@ -40,7 +40,7 @@ reg [2:0] pdiv = 0;
 reg [7:0] pcnt = 0;
 reg [3:0] q6t  = 0;
 always @(posedge clk) begin
-	pdiv <= (pdiv == 3) ? 3'd0 : pdiv + 1'd1;   // 6 MHz / 4 = 1.5 MHz
+	pdiv <= (pdiv == 3) ? 3'd0 : pdiv + 1'd1;   // 6.144 MHz / 4 = 1.536 MHz
 	if (pdiv == 0) begin
 		if (pcnt == 8'hff) begin
 			pcnt <= pitch;
@@ -51,7 +51,7 @@ always @(posedge clk) begin
 end
 
 wire signed [15:0] out;
-galaxian_sound #(.CLK_HZ(6000000), .CE_DIV(8)) dut (
+galaxian_sound #(.CLK_HZ(6144000), .CE_DIV(8)) dut (
 	.clk(clk), .rst(rst),
 	.noise_shift(noise_shift), .v2(v2),
 	.fs(fs), .hit(hit), .fire(fire), .vol1(vol1), .vol2(vol2),

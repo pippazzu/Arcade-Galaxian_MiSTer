@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Compare the RTL model (tb output, 46875 Hz) against the MAME port (48 kHz).
+Compare the RTL model (tb output, 48000 Hz) against the MAME port (48 kHz).
 
   compare.py out_gal.txt mame_gal.f32 tag
 
@@ -10,7 +10,7 @@ metrics table (markdown) for the segments of script.txt.
 import sys, struct, zlib, wave
 import numpy as np
 
-FS_RTL = 750000 / 16
+FS_RTL = 768000 / 16
 FS_MAME = 48000.0
 
 SEGMENTS = [  # name, start ms, end ms
@@ -178,7 +178,7 @@ def main():
             print('| | LFO period, from the CV sawtooth (s) | %.3f | %.3f |'
                   % (cv_period(cm, FS_MAME), cv_period(cr, FS_RTL)))
         else:
-            # 6T QD = counter clock / (256 - pitch) / 16; MAME 1.536 MHz, core 1.5 MHz
+            # 6T QD = counter clock / (256 - pitch) / 16; MAME and core 1.536 MHz
             for k, ((a, b), p) in enumerate(zip([(0, 300), (300, 600), (600, 900)], [0xe0, 0xc0, 0x80])):
                 ym, yr = seg(xm, FS_MAME, a + 20, b - 20), seg(xr, FS_RTL, a + 20, b - 20)
                 fq = 1.536e6 / (256 - p) / 16

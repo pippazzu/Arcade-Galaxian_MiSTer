@@ -7,7 +7,7 @@
 // capacitor sees a Thevenin resistance. A high-pass is x - y.
 // ---------------------------------------------------------------------------
 module snd_rc #(
-	parameter integer FS     = 750000,     // model updates per second
+	parameter integer FS     = 768000,     // model updates per second
 	parameter integer R      = 1000,
 	parameter integer C_PF   = 1000,
 	parameter [63:0]  TAU_PS = 64'd1 * R * C_PF,

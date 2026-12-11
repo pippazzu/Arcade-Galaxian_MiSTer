@@ -17,7 +17,7 @@ list below is what differs. Sound differences inside the new circuit model are i
 
 | Item | Schematic | Core | Effect |
 |---|---|---|---|
-| Master clock | 18.432 MHz crystal, ÷3 → 6.144 MHz pixel clock | 6.000 MHz from the PLL (12 MHz system clock) | everything is 2.4 % slow: 59.2 Hz instead of 60.6 Hz refresh, CPU 3.000 instead of 3.072 MHz, PITCH 1.500 instead of 1.536 MHz |
+| Master clock | 18.432 MHz crystal, ÷3 → 6.144 MHz pixel clock | 6.144 MHz from the PLL (12.288 MHz system clock, fractional-N from 50 MHz) | matches: 60.6 Hz refresh, CPU 3.072 MHz, PITCH 1.536 MHz |
 | H counter | 7474 (6E) + 74161 ×2 (5C/3A/4A), 384 counts | same count (0–255, then 384–511) | matches |
 | V counter | 7474 (6C) + 74161 ×2 (5A/6A), 264 lines | same count (0–255, then 504–511); VSYNC = V8 | matches |
 | VBLANK | 6F 7474 set and cleared from the 16V…128V decode | flip-flop set at line 240, cleared at line 16 | same lines |
@@ -27,7 +27,7 @@ list below is what differs. Sound differences inside the new circuit model are i
 
 | Item | Schematic | Core | Effect |
 |---|---|---|---|
-| CPU | Z80A (7B), 3.072 MHz | T80 soft core, 3.000 MHz clock enable | 2.4 % slow (see above) |
+| CPU | Z80A (7B), 3.072 MHz | T80 soft core, 3.072 MHz clock enable | matches |
 | Work RAM | Galaxian: 2× 2114 (7P/7N) = 1 KB, mirrored; Moon Cresta: 2 KB | 2 KB for every game | for Galaxian the 4400–47FF mirror of 4000–43FF is missing (separate memory instead). Only code that relies on the mirror would notice |
 | Address decode | 8E 74139, 8P/8N/8M 74138, 7400/7408 glue | the same decoders as VHDL models, plus per-game memory maps (`mod_*`) | matches for Galaxian. Other games use alternative maps |
 | VRAM wait states | 6S: two 7474s clocked by 1H, enabled outside blanking, hold WAIT while the CPU accesses VRAM | one flip-flop on the 6 MHz clock: `WAIT = HBLANK or not VRAM-select`, released in VBLANK | waits are similar in intent but not cycle-exact; CPU timing during VRAM access can differ by a cycle or so |

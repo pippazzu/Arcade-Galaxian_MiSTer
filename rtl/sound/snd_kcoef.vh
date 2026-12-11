@@ -12,7 +12,7 @@
 //
 // HOW AN RC SECTION IS SIMULATED
 //
-//   Each model is updated FS times per second (750 kHz in the core). A
+//   Each model is updated FS times per second (768 kHz in the core). A
 //   capacitor charging through a resistor toward a target voltage moves, per
 //   step, by
 //

@@ -72,7 +72,7 @@ end;
 architecture RTL of galaxian is
 	component galaxian_sound is
 		generic (
-			CLK_HZ   : integer := 12000000;
+			CLK_HZ   : integer := 12288000;
 			CE_DIV   : integer := 16;
 			OUT_GAIN : integer := 16384
 		);
@@ -441,7 +441,7 @@ begin
 
 	snd_model : galaxian_sound
 	generic map (
-		CLK_HZ   => 12000000,
+		CLK_HZ   => 12288000,
 		CE_DIV   => 16,
 		OUT_GAIN => 16384
 	)
